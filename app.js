@@ -1,4 +1,4 @@
-import {IDX,DEF,MIN,calc,smooth,cycles,median,quality,segment} from './core.js';
+import {IDX,DEF,MIN,calc,smooth,cycles,median,quality,segment,compact} from './core.js';
 const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 const $=id=>document.getElementById(id),video=$('video'),cv=$('overlay'),ctx=cv.getContext('2d');
@@ -52,7 +52,9 @@ const part=`${a.toFixed(0)}–${end.toFixed(0)} s`;result={date:new Date().toLoc
 const pain=Object.entries(load('rider',{})).some(([k,v])=>(k.includes('eschwerden')||k.includes('Taubheit'))&&v&&v!=='nein');
 $('results').innerHTML=`<h2>Messwerte, ${side==='L'?'linke':'rechte'} Seite, ${part}</h2>${ok?`<p>${c.bdc.length} untere Totpunkte erkannt. OT und UT sind aus der Knöchelhöhe abgeleitet.</p>`:'<p class=bad>Weniger als 3 Umdrehungen erkannt: keine Totpunkt-Werte.</p>'}
 <table><tr><th>Größe<th>Wert<th>Streuung (10–90 %)<th>Qualität</tr>${rows.map(r=>`<tr><td>${r.label}<td><b>${r.value===null?'–':r.value+'°'}</b><td>${r.range}<td>${r.q}</tr>`).join('')}</table>
-<p>Die abgewandte Seite, Beinachsen und Asymmetrien sind aus dieser Perspektive nicht verfügbar. Empfehlungen folgen in Phase 2.</p>${pain?'<p class=bad>Du hast Beschwerden angegeben: Ändere nichts in großen Schritten und lass anhaltende Schmerzen ärztlich oder von einem Bikefitter abklären.</p>':''}<button id=keep>Messung speichern</button>`;
+<p>Die abgewandte Seite, Beinachsen und Asymmetrien sind aus dieser Perspektive nicht verfügbar. Empfehlungen folgen in Phase 2.</p>${pain?'<p class=bad>Du hast Beschwerden angegeben: Ändere nichts in großen Schritten und lass anhaltende Schmerzen ärztlich oder von einem Bikefitter abklären.</p>':''}<button id=keep>Messung speichern</button><button id=copy>Werte kopieren</button><textarea id=out rows=14 style="width:100%" readonly hidden></textarea>`;
+const text=compact(result,[...document.querySelectorAll('#warn li:not(.ok)')].map(l=>l.textContent));
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('copy').textContent='Kopiert'}catch{const o=$('out');o.value=text;o.hidden=false;o.select()}};
 $('keep').onclick=()=>{const h=load('history',[]);h.push({...result,bike:load('bike',{})});if(save('history',h)){history_();$('keep').disabled=true}};chart(ok?c.tdc:[])}
 function history_(){const h=load('history',[]);$('history').innerHTML=h.length?'<table><tr><th>Datum<th>Sattelhöhe<th>Versatz<th>Knie UT<th>Oberkörper</tr>'+h.map(e=>{const g=n=>e.rows.find(r=>r.label.startsWith(n))?.value??'–';return`<tr><td>${e.date}${e.part?', '+e.part:''}<td>${e.bike['Sattelhöhe (mm)']||'–'}<td>${e.bike['Sattelversatz (mm)']||'–'}<td>${g('Knie unten')}<td>${g('Oberkörper')}</tr>`}).join('')+'</table>':'<p>Noch keine gespeicherte Messung.</p>'}
 // Mittlerer Kniewinkel über eine Umdrehung, OT bis OT

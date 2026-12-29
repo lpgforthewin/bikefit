@@ -20,8 +20,8 @@ export function quality(key,atPhase,spread,vis){if(!atPhase&&!STEADY.includes(ke
 // Zeitabschnitt prüfen: Ende leer = Videoende, höchstens 30 s
 export function segment(from,to,dur){const a=Math.max(0,parseFloat(from)||0),e=Math.min(parseFloat(to)||dur,dur,a+30);return e-a>=5?[a,e]:null}
 // Kompakter Text zum Kopieren
-export function compact(r,warnings){const q={'gemessen':'g','geschätzt':'s','unsicher, schwankt':'U','Bewegungswert':'B','nicht verfügbar':'-'};
-return[`BikeFit ${r.side} ${r.part}, ${r.revs} Umdr. (g=gemessen s=geschätzt U=unsicher B=Bewegung)`,...r.rows.map(x=>`${x.label.replace(/ \(.*?\)(?=, Median)/,'').replace(', Median',' Med')}: ${x.value??'-'}${x.range?' ['+x.range.replace('°','')+']':''} ${q[x.q]}`),...(warnings.length?['Warnungen: '+warnings.join(' ')]:[])].join('\n')}
+export function compact(r,warnings){const q={'gemessen':'g','geschätzt':'s','unsicher, schwankt':'U','Bewegungswert':'B','nicht verfügbar':'-','von Hand geprüft':'H'};
+return[`BikeFit ${r.side}${r.pose?' '+r.pose:''} ${r.part}, ${r.revs} Umdr. (g=gemessen s=geschätzt U=unsicher B=Bewegung H=von Hand)`,...r.rows.map(x=>`${x.label.replace(/ \(.*?\)(?=, Median)/,'').replace(', Median',' Med')}: ${x.value??'-'}${x.range?' ['+x.range.replace('°','')+']':''} ${q[x.q]}`),...(warnings.length?['Warnungen: '+warnings.join(' ')]:[])].join('\n')}
 // Pedalumdrehungen aus der Knöchelhöhe (y wächst nach unten)
 export function cycles(f){const y=f.map(x=>x.p.an?x.p.an.y:NaN),s=y.filter(Number.isFinite).sort((a,b)=>a-b);if(s.length<20)return{tdc:[],bdc:[]};
 const lo=s[s.length*.05|0],hi=s[s.length*.95|0],mid=(lo+hi)/2,h=(hi-lo)*.25;

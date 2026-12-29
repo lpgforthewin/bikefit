@@ -39,3 +39,12 @@ nav button{margin:0;height:46px;padding:0 2px;background:none;border:1px solid t
 .sizes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.sizes button{min-width:52px;margin:0}.sizes button[aria-pressed=true]{background:var(--accent);border-color:var(--light)}
 #picker label{margin-top:10px}.todo button{display:block;width:100%;text-align:left;margin:6px 0}.todo button.done{color:var(--dim);background:none}
 th,td{overflow-wrap:normal}th{font-size:.75rem}
+/* Als installierte App die volle Bildschirmhöhe nutzen, Leiste ganz unten */
+@media (display-mode:standalone){html,body{height:100vh}#app{bottom:auto;height:100vh}}
+nav{padding:6px 8px max(4px,calc(env(safe-area-inset-bottom) - 16px))}
+.suggest button{display:block;width:100%;text-align:left;margin:4px 0}
+#camera{position:fixed;inset:0;z-index:30;background:#000}#camera video{width:100%;height:100%;object-fit:contain;border-radius:0}
+#guide{position:absolute;left:4%;right:4%;top:18%;bottom:22%;border:2px dashed #ffffff80;border-radius:18px;pointer-events:none}#guide.ok{border:3px solid #9fe0b5}
+.camtop{position:absolute;top:env(safe-area-inset-top);left:8px;right:8px;display:flex;justify-content:space-between;align-items:center}.camtop button,#level{background:#000a;border-radius:10px;padding:8px 10px;font-size:.85rem}#level.ok{color:#9fe0b5}
+.cambottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 8px);text-align:center;text-shadow:0 1px 4px #000}#camhint{font:700 1.5rem var(--num);margin:4px 0}.cambottom p{margin:2px 0}
+.camtop button{white-space:nowrap;margin:0}

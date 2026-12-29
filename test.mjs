@@ -12,3 +12,7 @@ assert.equal(advise({knee:124,saddle:'720'}).title,'Sattel 5 mm höher');assert(
 assert.equal(advise({knee:155}).delta,-5);assert.equal(advise({knee:142}).delta,0);assert.equal(advise({knee:136}).delta,0);assert.equal(advise({knee:NaN}).delta,null);console.log('Coach ok')
 const {specs,drawBike,trend}=await import('./bikes.js');
 assert.equal(specs('Triban RC 500 (2022)','L')['Stack (mm)'],'603');assert.equal(specs('x','L'),null);assert(!drawBike({}).includes('NaN'));assert(!drawBike(specs('Cube Attain (2025)','56')).includes('NaN'));assert.equal(trend([]),'');console.log('Rad ok')
+const {tilt,frameCheck}=await import('./camera.js'),{rate}=await import('./compare.js'),{cockpit}=await import('./cockpit.js'),{search}=await import('./bikes.js');
+assert(tilt(0,9.8,0).roll<1&&tilt(9.8,0,0).roll<1&&tilt(-9.8,0,0).roll<1);assert(tilt(1.7,9.6,0).roll>9);assert.equal(frameCheck(null,1.7,100),'Keine Person erkannt');assert.equal(frameCheck(null,1.7,10),'Mehr Licht');
+assert.equal(rate(1,.5),.5);assert.equal(rate(0,1),1);assert.equal(cockpit({elbow:175,trunk:30,goal:'Komfort'}).title,'Test: Vorbau 10 mm kürzer');assert.equal(cockpit({elbow:155,trunk:45}).title,'Cockpit so lassen');assert.equal(cockpit({elbow:175,trunk:30,goal:'Komfort',saddleOpen:true}).title,'Erst den Sattel einstellen');
+assert(search('canyon').length>=5);assert(search('tri rc').includes('Triban RC 500 (2022)'));assert.equal(search('').length,0);console.log('4.0 ok')

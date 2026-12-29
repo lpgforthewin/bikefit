@@ -1,5 +1,5 @@
 // Fragenkatalog, Menü, Navigation und Startseite
-import {BIKES,specs,drawBike} from './bikes.js';
+import {BIKES,search,specs,drawBike} from './bikes.js';
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
@@ -13,15 +13,17 @@ const STEPS=[
 {s:'bike',k:'Sattelhöhe (mm)',q:'Wie hoch ist dein Sattel?',help:'Von der Mitte des Tretlagers entlang des Sitzrohrs bis zur Sattel-Oberkante.',range:[550,900,1,730],unit:'mm'},
 {s:'bike',k:'Kurbellänge (mm)',q:'Wie lang sind deine Kurbeln?',help:'Steht meist innen auf der Kurbel.',choice:['165','170','172.5','175']}];
 // Modell und Größe wählen; Ergebnis liegt in box.pick
-function picker(box,current,done){box.innerHTML='<label>Modell<select class=model><option value="">Anderes Rad</option></select></label><label class=own>Name<input placeholder="Marke und Modell"></label><div class=sizes></div><div class=preview></div>';
-const sel=box.querySelector('select'),own=box.querySelector('.own'),inp=own.querySelector('input'),sizes=box.querySelector('.sizes'),pre=box.querySelector('.preview');Object.keys(BIKES).forEach(m=>sel.add(new Option(m,m)));
-sel.value=BIKES[current['Marke und Modell']]?current['Marke und Modell']:'';inp.value=sel.value?'':current['Marke und Modell']??'';let size=current['Rahmengröße'];
-const draw=()=>{const m=sel.value;own.hidden=!!m;sizes.innerHTML='';for(const k of Object.keys(BIKES[m]??{})){const b=document.createElement('button');b.type='button';b.textContent=k;b.setAttribute('aria-pressed',k===size);b.onclick=()=>{size=k;draw()};sizes.append(b)}
-const sp=specs(m,size);
+function picker(box,current){box.innerHTML='<label>Dein Rad<input autocomplete="off" placeholder="Tippe z. B. Canyon"></label><div class=suggest></div><div class=sizes></div><label class=own>Rahmengröße<input placeholder="z. B. 56 oder L"></label><div class=preview></div>';
+const[inp,size]=box.querySelectorAll('input'),sug=box.querySelector('.suggest'),sizes=box.querySelector('.sizes'),own=box.querySelector('.own'),pre=box.querySelector('.preview');
+let model=current['Marke und Modell']??'',chosen=current['Rahmengröße']??'';inp.value=model;size.value=chosen;
+const draw=()=>{const g=BIKES[model];own.hidden=!!g||!model;sizes.innerHTML='';for(const k of Object.keys(g??{})){const b=document.createElement('button');b.type='button';b.textContent=k;b.setAttribute('aria-pressed',k===chosen);b.onclick=()=>{chosen=k;draw()};sizes.append(b)}
+const sp=specs(model,chosen),changed=model!==(current['Marke und Modell']??'');
 // Bei anderem Rad die Maße des vorherigen Modells entfernen
-box.pick=sp??(m?null:inp.value?{'Marke und Modell':inp.value,...(BIKES[current['Marke und Modell']]?{'Rahmengröße':'','Stack (mm)':'','Reach (mm)':'','Sitzrohr (mm)':'','Sitzrohrwinkel (Grad)':''}:{})}:null);
-pre.innerHTML=sp?drawBike({...current,...sp})+`<p>Größe ${size}: Sitzrohr ${sp['Sitzrohr (mm)']} mm, Stack ${sp['Stack (mm)']} mm, Reach ${sp['Reach (mm)']} mm. Zeichnung aus den Maßen, kein Foto.</p>`:m?'<p>Tippe auf deine Größe.</p>':'';done?.(box.pick)};
-sel.onchange=()=>{size=undefined;draw()};inp.oninput=draw;draw()}
+box.pick=sp??(g||!model?null:{'Marke und Modell':model,'Rahmengröße':size.value,...(changed&&BIKES[current['Marke und Modell']]?{'Stack (mm)':'','Reach (mm)':'','Sitzrohr (mm)':'','Sitzrohrwinkel (Grad)':''}:{})});
+const shown=sp??(model?{'Marke und Modell':model}:null);pre.innerHTML=shown?drawBike(sp?{...current,...sp}:shown)+'<p></p>':'';
+if(shown)pre.querySelector('p').textContent=sp?`Größe ${chosen}: Sitzrohr ${sp['Sitzrohr (mm)']} mm, Stack ${sp['Stack (mm)']} mm, Reach ${sp['Reach (mm)']} mm. Zeichnung aus den Maßen.`:g?'Tippe auf deine Größe.':'Für dieses Rad sind keine Maße hinterlegt. Die Zeichnung ist ein Beispiel.';if(sug.children.length){own.hidden=true;pre.innerHTML=''}};
+const suggest=()=>{sug.innerHTML='';for(const n of search(inp.value)){if(n===inp.value)continue;const b=document.createElement('button');b.type='button';b.textContent=n+(BIKES[n]?' · mit Maßen':'');b.onclick=()=>{model=inp.value=n;chosen=size.value='';sug.innerHTML='';inp.blur();draw()};sug.append(b)}};
+inp.oninput=()=>{model=inp.value.trim();chosen=size.value='';suggest();draw()};size.oninput=()=>{chosen=size.value;draw()};draw()}
 export function bikeCard(){const box=$('picker');picker(box,load('bike',{}));const b=document.createElement('button');b.type='button';b.className='primary wide';b.textContent='Dieses Rad übernehmen';
 b.onclick=()=>{if(!box.pick){b.textContent='Erst Modell und Größe wählen';return}const d={...load('bike',{}),...box.pick};save('bike',d);const f=$('bike');for(const[k,v] of Object.entries(box.pick))if(f.elements[k])f.elements[k].value=v;b.textContent='Übernommen'};box.after(b)}
 let n=0;

@@ -13,7 +13,7 @@ const rear=[-405,70],head=[reach+40,stack-140],front=[head[0]+(head[1]-70)*.31+4
 const l=(...p)=>'M'+p.map(q=>P(...q)).join('L');
 return`<svg viewBox="-760 ${-Math.max(sy,stack)-130} ${(front[0]+1110).toFixed(0)} ${Math.max(sy,stack)+490}" role="img" aria-label="Zeichnung des Rads"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
 <g stroke="#57536a" stroke-width="34"><circle cx="${rear[0]}" cy="-70" r="335"/><circle cx="${front[0].toFixed(0)}" cy="-70" r="335"/></g>
-<path stroke="#c7b8f0" stroke-width="26" d="${l(rear,[0,0],[tx,ty],rear)}${l([tx,ty],[reach,stack-20],[0,0])}${l([reach,stack],head,front)}"/>
+<path stroke="${COLORS[String(b['Marke und Modell']??'').split(' ')[0]]??'#c7b8f0'}" stroke-width="26" d="${l(rear,[0,0],[tx,ty],rear)}${l([tx,ty],[reach,stack-20],[0,0])}${l([reach,stack],head,front)}"/>
 <path stroke="#e9e6f2" stroke-width="22" d="${l([tx,ty],[sx,sy])}${l([sx-110,sy],[sx+110,sy+8])}${l([reach,stack],[reach+90,stack+15])}q90 0 70 80q-15 50 -80 40"/>
 <circle cx="0" cy="0" r="65" stroke="#8b8796" stroke-width="18"/></g></svg>`}
 // Kniewinkel als Skala mit Zielbereich
@@ -22,3 +22,11 @@ export function gauge(v){const x=n=>(Math.min(170,Math.max(110,n))-110)*5;return
 export function trend(history){const pts=history.map(e=>(e.rows.find(r=>r.q==='von Hand geprüft')??e.rows.find(r=>r.label==='Knie unten (UT)'))?.value).filter(Number.isFinite).slice(-12);
 if(pts.length<2)return'';const X=i=>30+i*260/(pts.length-1),Y=v=>105-(Math.min(160,Math.max(120,v))-120)*2.3;
 return`<div class="card"><h2>Knie unten im Verlauf</h2><svg viewBox="0 0 300 120" role="img" aria-label="Verlauf des Kniewinkels"><rect x="30" y="${Y(147)}" width="260" height="${Y(137)-Y(147)}" fill="#6e559f66"/><polyline fill="none" stroke="#c7b8f0" stroke-width="3" points="${pts.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>${pts.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="#fff"/><text x="${X(i)}" y="${Y(v)-8}" font-size="10" fill="#efedf5" text-anchor="middle">${v}</text>`).join('')}</svg><p>Das lila Band ist der Zielbereich. Nicht geprüfte Werte können falsch sein.</p></div>`}
+Object.assign(BIKES,{
+'Canyon Ultimate CF SLX (2025)':{'2XS':[498,372,420,73.5],XS:[520,378,450,73.5],S:[539,390,480,73.5],M:[560,393,510,73.5],L:[580,401,540,73.5],XL:[606,419,570,73.5],'2XL':[624,429,600,73.5]},
+'Trek Domane AL Gen 4 (2024)':{'44':[510,360,390,74.6],'49':[540,368,440,74.6],'52':[561,371,475,74.2],'54':[575,374,500,73.7],'56':[591,377,525,73.3],'58':[611,380,548,73],'61':[646,385,576,72.7]},
+'Cannondale Synapse 2 (2025)':{'44':[510,365,400,73],'48':[530,371,422,73],'51':[550,376,443,73],'54':[570,381,480,73],'56':[590,387,520,73],'58':[610,393,550,73],'61':[640,402,590,73]}});
+// Ohne hinterlegte Maße: nur Name zum Auswählen
+export const NAMES=Object.entries({Triban:'RC 120,RC 520',"Van Rysel":'NCR,EDR,RCR',Canyon:'Aeroad,Grizl,Grail,Speedmax',Cube:'Agree,Litening,Axial,Nuroad',Specialized:'Tarmac,Roubaix,Aethos,Diverge',Giant:'TCR,Defy,Propel,Contend',Trek:'Emonda,Madone,Checkpoint',Cannondale:'SuperSix EVO,CAAD13,CAAD Optimo,Topstone',Rose:'Reveal,Pro SL,Xlite,Backroad',Scott:'Addict,Foil,Speedster',Merida:'Scultura,Reacto,Silex',BMC:'Teammachine,Roadmachine,Timemachine',Cervelo:'R5,S5,Soloist,Caledonia',Bianchi:'Oltre,Specialissima,Sprint,Infinito',Orbea:'Orca,Avant,Terra',Focus:'Izalco Max,Paralane,Atlas',Stevens:'Izoard,Aspin,Xenon',Radon:'Vaillant,Spire,R1',Pinarello:'Dogma F,Prince',Colnago:'V4Rs,C68',Wilier:'Filante,Garda',Lapierre:'Xelius,Pulsium'}).flatMap(([b,m])=>m.split(',').map(x=>b+' '+x));
+export function search(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return[];return[...Object.keys(BIKES),...NAMES].filter(n=>w.every(x=>n.toLowerCase().includes(x))).slice(0,8)}
+export const COLORS={Triban:'#9db7e8',Canyon:'#c7b8f0',Cube:'#9fd8c4',Specialized:'#e8a3b4',Trek:'#e6c48f',Cannondale:'#b5d68f',Giant:'#8fc8e0',Rose:'#e0a890'};

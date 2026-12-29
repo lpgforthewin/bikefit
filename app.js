@@ -1,11 +1,14 @@
-import {IDX,DEF,MIN,angle,calc,smooth,cycles,median,quality,segment,compact} from './core.js';
+import {IDX,DEF,MIN,angle,incl,calc,smooth,cycles,median,quality,segment,compact} from './core.js';
 import {advise} from './coach.js';
 import {initUi} from './ui.js';
 import {gauge,trend} from './bikes.js';
+import {initCamera} from './camera.js';
+import {initCompare} from './compare.js';
+import {cockpit} from './cockpit.js';
 const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 const $=id=>document.getElementById(id),video=$('video'),cv=$('overlay'),ctx=cv.getContext('2d');
-let lm,frames=[],ts=0,busy=false,stream,rec,result;
+let lm,frames=[],ts=0,busy=false,result;
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('Speichern nicht möglich.');return false}};
 // Profile: "Label" = Zahl, "Label:a|b" = Auswahl, "Label:" = Text
@@ -39,9 +42,7 @@ try{$('setup').hidden=false;await new Promise((r,j)=>{video.onloadedmetadata=r;v
 if(!isFinite(video.duration)){await new Promise(r=>{video.ondurationchange=()=>isFinite(video.duration)&&r();video.currentTime=1e7})}
 $('setup').hidden=false;cv.width=video.videoWidth;cv.height=video.videoHeight;await model();status('Starte Video …');await prime();await precheck();await seek(0);status('Bereit. Prüfe die Hinweise und starte die Analyse.');$('go').disabled=false}catch(e){status(e.message||'Fehler beim Laden. Internetverbindung beim ersten Start nötig.')}busy=false}
 $('file').onchange=e=>e.target.files[0]&&open(e.target.files[0]);
-$('cam').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},frameRate:{ideal:60},facingMode:'environment'}});$('live').srcObject=stream;$('live').hidden=false;$('rec').hidden=false;status(`Kamera läuft mit ${Math.round(stream.getVideoTracks()[0].getSettings().frameRate||0)} fps.`)}catch{status('Kamera nicht verfügbar (nur über localhost oder HTTPS). Nutze den Upload.')}};
-$('rec').onclick=()=>{if(rec?.state==='recording'){rec.stop();return}const parts=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>parts.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());$('live').hidden=true;$('rec').hidden=true;$('rec').textContent='Aufnahme starten';const b=new Blob(parts,{type:rec.mimeType});$('dl').href=URL.createObjectURL(b);$('dl').download='bikefit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');$('dl').hidden=false;open(b)};
-$('rec').textContent='Countdown 10 s …';$('rec').disabled=true;setTimeout(()=>{rec.start();$('rec').disabled=false;$('rec').textContent='Aufnahme stoppen'},10000)};
+initCamera({getModel:model,detect:v=>lm.detectForVideo(v,ts+=33).landmarks[0],onVideo:open});initCompare();
 $('go').onclick=async()=>{if(busy)return;busy=true;$('go').disabled=true;video.pause();frames=[];$('results').innerHTML='';$('chart').hidden=true;let lock;try{lock=await navigator.wakeLock?.request('screen')}catch{}try{const seg=segment($('from').value,$('to').value,video.duration);if(!seg)throw Error('Der Abschnitt muss mindestens 5 Sekunden lang sein und im Video liegen.');const[a,end]=seg,raw=[];for(let t=a;t<end;t+=1/30){await seek(t);const l=detect();raw.push({t,l});if(raw.length%15===0){$('bar').hidden=false;$('bar').value=(t-a)/(end-a)*100;status(`Analysiere … ${Math.round((t-a)/(end-a)*100)} %`)}}
 const found=raw.filter(r=>r.l).map(r=>r.l);if(found.length<raw.length*.6)throw Error('In zu wenigen Bildern eine Person erkannt. Bitte neu aufnehmen.');
 const side=nearSide(found),W=video.videoWidth,H=video.videoHeight;
@@ -65,7 +66,25 @@ $('results').innerHTML=`<div class=card><h2>${pose}, ${part}</h2><p>${side==='L'
 result.pose=pose;result.id=Date.now();result.warnings=[...document.querySelectorAll('#warn li:not(.ok)')].map(l=>l.textContent);
 const card=$('results').firstElementChild;card.append(copyButton(result));
 const h=load('history',[]);h.push({...result,bike:load('bike',{})});$('saved').textContent=save('history',h)?'Im Verlauf gespeichert.':'Nicht gespeichert.';history_();chart(ok?c.tdc:[]);
-if(ok){const hint=document.createElement('div');hint.id='advice';hint.className='card hero';hint.innerHTML='<small>Deine Anweisung</small><h2>Erst Punkte prüfen</h2><p>Kontrolliere unten die Gelenkpunkte. Danach bekommst du eine klare Anweisung.</p>';$('results').prepend(hint);await fixer(c.bdc)}}
+if(ok){const hint=document.createElement('div');hint.id='advice';hint.className='card hero';hint.innerHTML='<small>Deine Anweisung</small><h2>Erst Punkte prüfen</h2><p>Kontrolliere unten die Gelenkpunkte. Danach bekommst du eine klare Anweisung.</p>';$('results').prepend(hint);await fixer(c.bdc)}await cockpitCard()}
+// Cockpit-Check: Oberkörperpunkte an einem Bild prüfen
+async function cockpitCard(){const current=result;if(current.pose!=='Bremsgriffe')return note('Cockpit-Check','Er funktioniert mit den Händen an den Bremsgriffen. Wähle dafür diese Haltung und analysiere den Abschnitt.');
+const ok=frames.map((f,i)=>i).filter(i=>['sh','el','wr','hip'].every(k=>frames[i].p[k]));if(!ok.length)return note('Cockpit-Check','Schulter, Ellenbogen oder Handgelenk sind nicht sicher erkennbar.');
+const box=document.createElement('div');box.className='card fix';box.innerHTML='<h2>Cockpit-Check</h2><p>Schiebe die Punkte auf Schultergelenk, Ellenbogen, Handgelenk und Hüftgelenk.</p>';$('results').append(box);
+const p=await editor(box,ok[ok.length>>1],['wr','el','sh','hip']),b=document.createElement('button'),out=document.createElement('div');b.className='primary wide';b.textContent='Cockpit prüfen';box.append(b,out);
+b.onclick=()=>{const c=cockpit({elbow:Math.round(angle(p.sh,p.el,p.wr)),trunk:Math.round(incl(p.sh,p.hip)),goal:load('rider',{})['Fahrposition'],pain:hasPain(),saddleOpen:!!load('history',[]).find(x=>x.id===current.id)?.advice?.delta});
+out.className='card hero';out.innerHTML='<h2></h2><p></p><p></p><p>Sicherheit: gering. Ein Bild, Richtwerte sind grob.</p>';out.querySelector('h2').textContent=c.title;const[x,y]=out.querySelectorAll('p');x.textContent=c.facts;y.textContent=c.tip;
+const h=load('history',[]),e=h.find(q=>q.id===current.id);if(e){e.cockpit=c.title;save('history',h);history_()}}}
+function note(title,text){const d=document.createElement('div');d.className='card';d.innerHTML='<h2></h2><p></p>';d.querySelector('h2').textContent=title;d.querySelector('p').textContent=text;$('results').append(d)}
+// Ausschnitt eines Bildes mit verschiebbaren Punkten
+async function editor(box,i,keys,onChange){await seek(frames[i].t);const p=Object.fromEntries(keys.map(k=>[k,{...frames[i].p[k]}])),q=Object.values(p);
+const span=Math.max(Math.max(...q.map(v=>v.y))-Math.min(...q.map(v=>v.y)),Math.max(...q.map(v=>v.x))-Math.min(...q.map(v=>v.x))),pad=span*.3;
+const x0=Math.max(0,Math.min(...q.map(v=>v.x))-pad),y0=Math.max(0,Math.min(...q.map(v=>v.y))-pad),w=Math.min(video.videoWidth,Math.max(...q.map(v=>v.x))+pad)-x0,hh=Math.min(video.videoHeight,Math.max(...q.map(v=>v.y))+pad)-y0;
+const img=document.createElement('canvas'),c=document.createElement('canvas');img.width=c.width=Math.round(w);img.height=c.height=Math.round(hh);img.getContext('2d')?.drawImage(video,x0,y0,w,hh,0,0,img.width,img.height);
+const paint=()=>{onChange?.(p);const x=c.getContext('2d');if(!x)return;x.drawImage(img,0,0);const u=c.width/350;x.strokeStyle='#c7b8f0';x.lineWidth=u*1.5;x.beginPath();q.forEach((v,n)=>x[n?'lineTo':'moveTo'](v.x-x0,v.y-y0));x.stroke();for(const v of q){x.strokeStyle='#a996e0';x.lineWidth=u*2;x.beginPath();x.arc(v.x-x0,v.y-y0,u*7,0,7);x.stroke()}};
+let drag,last;const at=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width+x0,y:(e.clientY-r.top)*c.height/r.height+y0}};
+c.onpointerdown=e=>{last=at(e);drag=q.reduce((m,v)=>Math.hypot(v.x-last.x,v.y-last.y)<Math.hypot(m.x-last.x,m.y-last.y)?v:m);c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!drag)return;const n=at(e);drag.x+=n.x-last.x;drag.y+=n.y-last.y;last=n;paint()};c.onpointerup=c.onpointercancel=()=>drag=null;paint();box.append(c);return p}
 const hasPain=()=>Object.entries(load('rider',{})).some(([k,v])=>(k.includes('eschwerden')||k.includes('Taubheit'))&&v&&v!=='nein');
 function adviceCard(box,id){const h=load('history',[]),e=h.find(x=>x.id===id);if(!e?.advice)return;const a=e.advice;box.className='card hero';box.innerHTML='<small>Deine Anweisung</small><h2></h2>';box.querySelector('h2').textContent=a.title;const knee=e.rows.find(r=>r.q==='von Hand geprüft')?.value;if(Number.isFinite(knee))box.insertAdjacentHTML('beforeend',gauge(knee));
 const add=t=>{if(!t)return;const p=document.createElement('p');p.textContent=t;box.append(p)};add(a.why);add(a.target);add(a.effect&&'Erwartung: '+a.effect);add(a.sure&&'Sicherheit: '+a.sure+'.');
@@ -77,21 +96,15 @@ b.onclick=()=>{const d=Math.round(parseFloat(i.value));if(!d||Math.abs(d)>30){al
 // Untere Totpunkte zeigen, Punkte von Hand verschiebbar
 async function fixer(bdc){const pick=[...new Set([0,bdc.length>>1,bdc.length-1].map(i=>bdc[i]))].filter(i=>['hip','kn','an'].every(k=>frames[i].p[k]));if(!pick.length)return;
 const box=document.createElement('div');box.className='card fix';box.innerHTML='<h2>Sitzen die Punkte richtig?</h2><p>Schiebe die Punkte auf Hüftgelenk, Kniemitte und Außenknöchel des <b>vorderen</b> Beins. Du kannst neben dem Punkt ziehen, damit der Finger nichts verdeckt.</p>';$('results').append(box);const items=[];
-for(const i of pick){await seek(frames[i].t);const p={hip:{...frames[i].p.hip},kn:{...frames[i].p.kn},an:{...frames[i].p.an}},q=Object.values(p);
-const H=Math.max(...q.map(v=>v.y))-Math.min(...q.map(v=>v.y)),x0=Math.max(0,Math.min(...q.map(v=>v.x))-H*.4),y0=Math.max(0,Math.min(...q.map(v=>v.y))-H*.2),w=Math.min(video.videoWidth-x0,Math.max(...q.map(v=>v.x))+H*.4-x0),hh=Math.min(video.videoHeight-y0,H*1.4);
-const img=document.createElement('canvas'),c=document.createElement('canvas'),label=document.createElement('h3');img.width=c.width=Math.round(w);img.height=c.height=Math.round(hh);img.getContext('2d')?.drawImage(video,x0,y0,w,hh,0,0,img.width,img.height);
-const val=()=>angle(p.hip,p.kn,p.an),paint=()=>{label.textContent=`Bei ${frames[i].t.toFixed(1)} s: Knie ${Math.round(val())}°`;const x=c.getContext('2d');if(!x)return;x.drawImage(img,0,0);const u=c.width/350;x.strokeStyle='#c7b8f0';x.lineWidth=u*1.5;x.beginPath();q.forEach((v,n)=>x[n?'lineTo':'moveTo'](v.x-x0,v.y-y0));x.stroke();for(const v of q){x.strokeStyle='#a996e0';x.lineWidth=u*2;x.beginPath();x.arc(v.x-x0,v.y-y0,u*7,0,7);x.stroke()}};
-let drag,last;const at=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width+x0,y:(e.clientY-r.top)*c.height/r.height+y0}};
-c.onpointerdown=e=>{last=at(e);drag=q.reduce((m,v)=>Math.hypot(v.x-last.x,v.y-last.y)<Math.hypot(m.x-last.x,m.y-last.y)?v:m);c.setPointerCapture(e.pointerId)};
-c.onpointermove=e=>{if(!drag)return;const n=at(e);drag.x+=n.x-last.x;drag.y+=n.y-last.y;last=n;paint()};c.onpointerup=c.onpointercancel=()=>drag=null;
-paint();box.append(label,c);items.push(val)}
+for(const i of pick){const label=document.createElement('h3');box.append(label);let cur;
+const val=()=>angle(cur.hip,cur.kn,cur.an);await editor(box,i,['hip','kn','an'],p=>{cur=p;label.textContent=`Bei ${frames[i].t.toFixed(1)} s: Knie ${Math.round(val())}°`});items.push(val)}
 const b=document.createElement('button');b.className='primary wide';b.textContent='Punkte geprüft, Werte übernehmen';box.append(b);const current=result;
 b.onclick=()=>{const v=items.map(f=>f()),row={label:'Knie unten (UT), von Hand',value:Math.round(median(v)),range:`${Math.round(Math.min(...v))}–${Math.round(Math.max(...v))}°`,q:'von Hand geprüft'};
 current.rows=[row,...current.rows.filter(r=>r.q!=='von Hand geprüft')];const h=load('history',[]),e=h.find(x=>x.id===current.id);if(e){e.rows=current.rows;e.advice=advise({knee:row.value,pain:hasPain(),saddle:e.bike?.['Sattelhöhe (mm)'],camera:e.warnings?.some(w=>w.includes('seitlich'))});delete e.done;save('history',h);history_();const box=$('advice');adviceCard(box,e.id);box.scrollIntoView?.({behavior:'smooth'})}b.textContent=`Gespeichert: Knie unten ${row.value}°`}}
 const title=e=>`${e.pose??'Messung'}, ${e.date}${e.part?', '+e.part:''}`;
 function history_(){const h=load('history',[]),box=$('history');box.innerHTML=h.length?'':'<div class=card><h2>Noch keine Messung</h2><p>Analysiere ein Video, dann erscheint es hier.</p></div>';
 box.insertAdjacentHTML('beforeend',trend(h));[...h.entries()].reverse().forEach(([i,e])=>{const d=document.createElement('details'),t=document.createElement('summary'),del=document.createElement('button');d.className='card';t.textContent=title(e);
-del.textContent='Messung löschen';del.onclick=()=>{if(!confirm('Diese Messung endgültig löschen?'))return;h.splice(i,1);save('history',h);history_()};d.append(t);d.insertAdjacentHTML('beforeend',tiles(e.rows)+tableHtml(e.rows));if(e.advice){const a=document.createElement('p');a.textContent=`Anweisung: ${e.advice.title}${e.done?` (umgesetzt: ${e.done>0?'+':''}${e.done} mm)`:''}`;d.append(a);if(!e.done&&i===h.length-1){const c=document.createElement('div');d.append(c);adviceCard(c,e.id)}}d.append(copyButton({...e,part:e.part??'ganzes Video'}),del);box.append(d)});compare(h)}
+del.textContent='Messung löschen';del.onclick=()=>{if(!confirm('Diese Messung endgültig löschen?'))return;h.splice(i,1);save('history',h);history_()};d.append(t);d.insertAdjacentHTML('beforeend',tiles(e.rows)+tableHtml(e.rows));if(e.advice){const a=document.createElement('p');a.textContent=`Anweisung: ${e.advice.title}${e.done?` (umgesetzt: ${e.done>0?'+':''}${e.done} mm)`:''}`;d.append(a);if(!e.done&&i===h.length-1){const c=document.createElement('div');d.append(c);adviceCard(c,e.id)}}if(e.cockpit){const c=document.createElement('p');c.textContent='Cockpit: '+e.cockpit;d.append(c)}d.append(copyButton({...e,part:e.part??'ganzes Video'}),del);box.append(d)});compare(h)}
 function compare(h){const box=$('compare');box.innerHTML='';if(h.length<2)return;box.className='card';box.innerHTML='<h2>Vergleichen</h2>';const sel=[h.length-2,h.length-1].map((n,k)=>{const l=document.createElement('label'),s=document.createElement('select');l.textContent=k?'Nachher':'Vorher';h.forEach((e,i)=>s.add(new Option(title(e),i)));s.value=n;l.append(s);box.append(l);return s}),out=document.createElement('div');box.append(out);
 const show=()=>{const[x,y]=sel.map(s=>h[s.value].rows);out.innerHTML='<table><tr><th>Größe<th>Vorher<th>Nachher<th>Differenz</tr>'+y.map(r=>{const o=x.find(q=>q.label===r.label),both=o?.value!=null&&r.value!=null,unsure=[r.q,o?.q].includes('unsicher, schwankt');return`<tr><td>${r.label}<td>${o?.value??'–'}<td>${r.value??'–'}<td>${both?(r.value-o.value>0?'+':'')+(r.value-o.value)+'°'+(unsure?' (unsicher)':''):'–'}</tr>`}).join('')+'</table>'};sel.forEach(s=>s.onchange=show);show()}
 // Mittlerer Kniewinkel über eine Umdrehung, OT bis OT

@@ -4,16 +4,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <div id="app">
-<header><h1>BikeFit</h1><span>Version 3.1</span><button id="burger" aria-label="Menü" aria-expanded="false"><i></i><i></i><i></i></button></header>
-<div id="menu" hidden><button data-tab="profile">Fahrerprofil</button><button data-tab="bike">Mein Rad</button><button id="ask">Fragen neu durchgehen</button><button data-tab="data">Datensicherung</button></div>
+<header><h1>BikeFit</h1><span>Version 4.0</span><button id="burger" aria-label="Menü" aria-expanded="false"><i></i><i></i><i></i></button></header>
+<div id="menu" hidden><button data-tab="profile">Fahrerprofil</button><button data-tab="bike">Mein Rad</button><button data-tab="video">Videovergleich</button><button id="ask">Fragen neu durchgehen</button><button data-tab="data">Datensicherung</button></div>
+<div id="camera" hidden><video id="live" autoplay muted playsinline></video><div id="guide"></div><div class="camtop"><button id="camclose">Schließen</button><span id="level"></span><button id="camflip">Kamera wechseln</button></div><div class="cambottom"><p id="camhint" role="status"></p><p>Handy auf Sattelhöhe, genau von der Seite.</p><button id="camrec" class="primary wide">Countdown und Aufnahme</button></div></div>
 <div id="wizard" role="dialog" aria-modal="true" hidden></div>
 <main>
 <section id="tab-start"><div id="home"></div></section>
 <section id="tab-analyse" hidden>
  <div class="card"><h2>1. Video wählen</h2>
   <label class="btn primary">Video aus der Mediathek<input type="file" id="file" accept="video/*" hidden></label>
-  <button id="cam">Direkt filmen</button><button id="rec" hidden>Aufnahme starten</button> <a id="dl" hidden>Aufnahme sichern</a>
-  <video id="live" autoplay muted playsinline hidden></video>
+  <button id="cam">Mit Kamera-Assistent filmen</button> <a id="dl" hidden>Aufnahme sichern</a>
   <details><summary>So filmst du richtig</summary><ul><li>Handy auf <b>Sattelhöhe</b>, nicht am Boden, genau von der Seite.</li><li>So weit weg, dass über dem Kopf und unter den Reifen Platz bleibt.</li><li>Viel Licht, 60 fps.</li><li>Erst gleichmäßig treten, dann filmen. Pro Haltung 15 Sekunden.</li></ul></details>
  </div>
  <p id="status" role="status">Wähle ein Video, um zu starten.</p><progress id="bar" max="100" hidden></progress><ul id="warn"></ul>
@@ -26,10 +26,11 @@
  </div>
  <div id="results"></div><canvas id="chart" width="720" height="260" hidden></canvas>
 </section>
-<section id="tab-history" hidden><div id="compare"></div><div id="history"></div></section>
+<section id="tab-history" hidden><button class="wide" data-tab="video">Zwei Videos vergleichen</button><div id="compare"></div><div id="history"></div></section>
 <section id="tab-profile" hidden>
  <div class="card"><h2>Fahrerprofil</h2><form id="rider"></form></div>
 </section>
+<section id="tab-video" hidden><div id="sides"></div><div class="card"><button id="syncplay" class="primary wide">Gleichzeitig abspielen</button><div class="pair"><button id="stepback">Bild zurück</button><button id="stepfwd">Bild vor</button></div><button id="syncstop" class="wide">Anhalten</button><p id="syncmsg"></p><p>Beide Videos bleiben nur auf deinem Gerät und werden nicht gespeichert.</p></div></section>
 <section id="tab-bike" hidden><div class="card"><h2>Rad auswählen</h2><div id="picker"></div></div><div class="card"><h2>Mein Rad</h2><form id="bike"></form></div></section>
 <section id="tab-data" hidden>
  <div class="card"><h2>Datensicherung</h2><p>Deine Daten liegen nur auf diesem Gerät. Sichere sie, bevor du das App-Symbol löschst.</p><button id="export">Daten sichern</button><label class="btn">Sicherung laden<input type="file" id="import" accept=".json,application/json" hidden></label></div>

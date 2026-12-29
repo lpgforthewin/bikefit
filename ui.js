@@ -1,4 +1,5 @@
 // Fragenkatalog, Menü, Navigation und Startseite
+import {BIKES,specs,drawBike} from './bikes.js';
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
@@ -8,38 +9,49 @@ const STEPS=[
 {s:'rider',k:'Erfahrung',q:'Wie viel Rennrad-Erfahrung hast du?',choice:['Anfänger','Fortgeschritten','Experte']},
 {s:'rider',k:'Fahrposition',q:'Wie möchtest du sitzen?',choice:['Komfort','Ausgewogen','Aerodynamisch','Wettkampf']},
 {s:'rider',multi:COMPLAINTS,q:'Hast du Beschwerden beim Fahren?',help:'Tippe alles an, was zutrifft. Nichts antippen heißt: keine.'},
-{s:'bike',k:'Marke und Modell',q:'Welches Rad fährst du?',text:true},
-{s:'bike',k:'Rahmengröße',q:'Welche Rahmengröße?',range:[44,64,1,56],unit:'cm'},
+{s:'bike',picker:true,q:'Welches Rad fährst du?',help:'Wähle Modell und Größe. Ist dein Rad nicht dabei, tippe den Namen ein.'},
 {s:'bike',k:'Sattelhöhe (mm)',q:'Wie hoch ist dein Sattel?',help:'Von der Mitte des Tretlagers entlang des Sitzrohrs bis zur Sattel-Oberkante.',range:[550,900,1,730],unit:'mm'},
 {s:'bike',k:'Kurbellänge (mm)',q:'Wie lang sind deine Kurbeln?',help:'Steht meist innen auf der Kurbel.',choice:['165','170','172.5','175']}];
+// Modell und Größe wählen; Ergebnis liegt in box.pick
+function picker(box,current,done){box.innerHTML='<label>Modell<select class=model><option value="">Anderes Rad</option></select></label><label class=own>Name<input placeholder="Marke und Modell"></label><div class=sizes></div><div class=preview></div>';
+const sel=box.querySelector('select'),own=box.querySelector('.own'),inp=own.querySelector('input'),sizes=box.querySelector('.sizes'),pre=box.querySelector('.preview');Object.keys(BIKES).forEach(m=>sel.add(new Option(m,m)));
+sel.value=BIKES[current['Marke und Modell']]?current['Marke und Modell']:'';inp.value=sel.value?'':current['Marke und Modell']??'';let size=current['Rahmengröße'];
+const draw=()=>{const m=sel.value;own.hidden=!!m;sizes.innerHTML='';for(const k of Object.keys(BIKES[m]??{})){const b=document.createElement('button');b.type='button';b.textContent=k;b.setAttribute('aria-pressed',k===size);b.onclick=()=>{size=k;draw()};sizes.append(b)}
+const sp=specs(m,size);
+// Bei anderem Rad die Maße des vorherigen Modells entfernen
+box.pick=sp??(m?null:inp.value?{'Marke und Modell':inp.value,...(BIKES[current['Marke und Modell']]?{'Rahmengröße':'','Stack (mm)':'','Reach (mm)':'','Sitzrohr (mm)':'','Sitzrohrwinkel (Grad)':''}:{})}:null);
+pre.innerHTML=sp?drawBike({...current,...sp})+`<p>Größe ${size}: Sitzrohr ${sp['Sitzrohr (mm)']} mm, Stack ${sp['Stack (mm)']} mm, Reach ${sp['Reach (mm)']} mm. Zeichnung aus den Maßen, kein Foto.</p>`:m?'<p>Tippe auf deine Größe.</p>':'';done?.(box.pick)};
+sel.onchange=()=>{size=undefined;draw()};inp.oninput=draw;draw()}
+export function bikeCard(){const box=$('picker');picker(box,load('bike',{}));const b=document.createElement('button');b.type='button';b.className='primary wide';b.textContent='Dieses Rad übernehmen';
+b.onclick=()=>{if(!box.pick){b.textContent='Erst Modell und Größe wählen';return}const d={...load('bike',{}),...box.pick};save('bike',d);const f=$('bike');for(const[k,v] of Object.entries(box.pick))if(f.elements[k])f.elements[k].value=v;b.textContent='Übernommen'};box.after(b)}
 let n=0;
 function step(){const w=$('wizard'),c=STEPS[n],data=load(c.s,{});let value=c.k?data[c.k]:undefined;
 w.innerHTML=`<div class=dots>${STEPS.map((_,i)=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div><h2>${c.q}</h2><p>${c.help??''}</p><div id=answer></div><div class=wizbtns><button id=next class="primary wide">${n===STEPS.length-1?'Fertig':'Weiter'}</button><button id=back class=ghost>${n?'Zurück':'Schließen'}</button><button id=skip class=ghost>Überspringen</button></div>`;
 const a=$('answer'),picked=new Set();
-if(c.range){const[min,max,st,def]=c.range,start=parseFloat(value)>=min&&parseFloat(value)<=max?parseFloat(value):def;value=start;
+if(c.picker){value=undefined;picker(a,data)}
+else if(c.range){const[min,max,st,def]=c.range,start=parseFloat(value)>=min&&parseFloat(value)<=max?parseFloat(value):def;value=start;
 a.innerHTML=`<output>${start}<small> ${c.unit}</small></output><div class=slider><button aria-label="weniger">−</button><input type=range min=${min} max=${max} step=${st} value=${start} aria-label="${c.q}"><button aria-label="mehr">+</button></div>`;
 const r=a.querySelector('input'),o=a.querySelector('output'),set=v=>{r.value=v;value=+r.value;o.firstChild.textContent=value};r.oninput=()=>set(r.value);const[m,p]=a.querySelectorAll('button');m.onclick=()=>set(+r.value-st);p.onclick=()=>set(+r.value+st)}
 else if(c.text){const i=document.createElement('input');i.value=value??'';i.placeholder='z. B. Canyon Endurace';i.oninput=()=>value=i.value;a.append(i)}
 else{const items=c.multi?Object.entries(c.multi):c.choice.map(x=>[x,x]);for(const[key,label] of items){const b=document.createElement('button');b.className='option';b.textContent=label;const on=c.multi?data[key]==='ja':value===key;if(on&&c.multi)picked.add(key);b.setAttribute('aria-pressed',on);
 b.onclick=()=>{if(c.multi){picked.has(key)?picked.delete(key):picked.add(key);b.setAttribute('aria-pressed',picked.has(key))}else{value=key;a.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}};a.append(b)}}
 const go=()=>{if(++n<STEPS.length)step();else close()};
-$('next').onclick=()=>{const d=load(c.s,{});if(c.multi)for(const k in c.multi)d[k]=picked.has(k)?'ja':'nein';else if(value!==undefined)d[c.k]=String(value);save(c.s,d);const f=$(c.s);for(const[k,v] of Object.entries(d))if(f.elements[k])f.elements[k].value=v;go()};
+$('next').onclick=()=>{const d=load(c.s,{});if(c.picker)Object.assign(d,a.pick??{});else if(c.multi)for(const k in c.multi)d[k]=picked.has(k)?'ja':'nein';else if(value!==undefined)d[c.k]=String(value);save(c.s,d);const f=$(c.s);for(const[k,v] of Object.entries(d))if(f.elements[k])f.elements[k].value=v;go()};
 $('skip').onclick=go;$('back').onclick=()=>{if(n){n--;step()}else close()}}
 export function wizard(){n=0;$('wizard').hidden=false;document.body.classList.add('locked');step()}
 function close(){$('wizard').hidden=true;document.body.classList.remove('locked');show('start')}
 export function show(tab){for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='tab-'+tab;
 for(const b of document.querySelectorAll('nav button'))b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
-$('menu').hidden=true;$('burger').setAttribute('aria-expanded','false');if(tab==='start')home();window.scrollTo?.(0,0)}
-// Schematische Seitenansicht mit den Messpunkten
-function bikeSvg(b){const t=(k,d)=>b[k]?`${b[k]} mm`:d;return`<svg viewBox="0 0 340 210" role=img aria-label="Messpunkte am Rad"><g fill=none stroke="#8b8796" stroke-width=3><circle cx=70 cy=145 r=52 /><circle cx=270 cy=145 r=52 /><path d="M70 145L152 150L125 62L70 145M125 62L235 72L152 150M235 72L270 145M235 72L231 52L255 52q14 4 6 20M106 58h38"/></g>
-<g stroke="#a996e0" stroke-width=2 stroke-dasharray="5 4"><path d="M152 150L125 58M125 40H255"/></g><g fill="#c7b8f0"><circle cx=152 cy=150 r=5 /><circle cx=125 cy=58 r=5 /><circle cx=255 cy=52 r=5 /></g>
-<g fill="#e9e6f2" font-size=12><text x=8 y=22>Sattelhöhe: ${t('Sattelhöhe (mm)','fehlt')}</text><text x=190 y=30>Reichweite: ${t('Sattelspitze–Lenker (mm)','–')}</text><text x=130 y=202>Kurbel: ${t('Kurbellänge (mm)','–')}</text></g></svg>`}
+$('menu').hidden=true;$('burger').setAttribute('aria-expanded','false');if(tab==='start')home();document.querySelector('main').scrollTo?.(0,0);if(tab==='bike'){document.querySelector('#picker + button')?.remove();bikeCard()}}
 export function home(){const bike=load('bike',{}),h=load('history',[]),last=h.at(-1),adv=[...h].reverse().find(e=>e.advice),box=$('home');
-box.innerHTML=`<div class="card hero"><small>Deine nächste Anpassung</small><h2></h2><p></p><button class="primary wide"></button></div><div class=card><h3>${''}</h3>${bikeSvg({})}</div><div class=stats><div><b>${h.length}</b>Messungen</div><div><b>${h.filter(e=>e.done).length}</b>Änderungen</div></div>`;
+box.innerHTML=`<div class="card hero"><small>Deine nächste Anpassung</small><h2></h2><p></p><button class="primary wide"></button></div><div class="card todo" hidden></div><div class=card><h3></h3><div class=pic></div><p class=facts></p></div><div class=stats><div><b>${h.length}</b>Messungen</div><div><b>${h.filter(e=>e.done).length}</b>Änderungen</div></div>`;
 const hero=box.querySelector('.hero'),title=hero.querySelector('h2'),text=hero.querySelector('p'),btn=hero.querySelector('button');
 if(adv&&!adv.done){title.textContent=adv.advice.title;text.textContent=`${adv.advice.why} Aus ${adv.pose??'deiner Messung'} vom ${adv.date}.`;btn.textContent='Im Verlauf ansehen';btn.onclick=()=>show('history')}
 else{title.textContent=adv?.done?'Neu filmen':last?'Punkte prüfen':'Erstes Video aufnehmen';text.textContent=adv?.done?'Du hast etwas geändert. Filme erneut, um die Wirkung zu messen.':last?'Eine Anweisung gibt es, sobald du nach einer Analyse die Punkte geprüft hast.':'Wähle ein Seitenvideo von dir auf dem Rollentrainer.';btn.textContent='Zur Analyse';btn.onclick=()=>show('analyse')}
-const card=box.querySelectorAll('.card')[1];card.querySelector('h3').textContent=bike['Marke und Modell']||'Dein Rad';card.querySelector('svg').outerHTML=bikeSvg(Object.fromEntries(Object.entries(bike).map(([k,v])=>[k,String(v).replace(/[<>&]/g,'')])))}
+const card=box.querySelector('.pic').parentElement;card.querySelector('h3').textContent=(bike['Marke und Modell']||'Dein Rad')+(bike['Rahmengröße']?', '+bike['Rahmengröße']:'');card.querySelector('.pic').innerHTML=drawBike(bike);
+card.querySelector('.facts').textContent=`Sattelhöhe ${bike['Sattelhöhe (mm)']||'fehlt'}, Kurbel ${bike['Kurbellänge (mm)']||'fehlt'} (mm)`;
+const steps=[['Körpergröße angeben',!!load('rider',{})['Körpergröße (cm)'],wizard],['Rad und Sattelhöhe eintragen',!!bike['Sattelhöhe (mm)'],()=>show('bike')],['Video analysieren',h.length>0,()=>show('analyse')],['Gelenkpunkte prüfen',h.some(e=>e.advice),()=>show('analyse')]];
+const todo=box.querySelector('.todo');todo.hidden=steps.every(x=>x[1]);todo.innerHTML='<h3>So kommst du zur Anweisung</h3>';for(const[t,ok,go] of steps){const b=document.createElement('button');b.className=ok?'done':'';b.textContent=(ok?'✓ ':'○ ')+t;b.onclick=go;todo.append(b)}}
 export function initUi(){document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 $('burger').onclick=()=>{const m=$('menu');m.hidden=!m.hidden;$('burger').setAttribute('aria-expanded',!m.hidden)};$('ask').onclick=()=>{$('menu').hidden=true;wizard()};
 show('start');if(!Object.keys(load('rider',{})).length&&!Object.keys(load('bike',{})).length)wizard()}

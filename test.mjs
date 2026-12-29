@@ -10,3 +10,5 @@ console.log('Tests ok')
 const {advise}=await import('./coach.js');
 assert.equal(advise({knee:124,saddle:'720'}).title,'Sattel 5 mm höher');assert(advise({knee:124,saddle:'720'}).target.includes('725'));assert.equal(advise({knee:124,pain:true}).delta,3);
 assert.equal(advise({knee:155}).delta,-5);assert.equal(advise({knee:142}).delta,0);assert.equal(advise({knee:136}).delta,0);assert.equal(advise({knee:NaN}).delta,null);console.log('Coach ok')
+const {specs,drawBike,trend}=await import('./bikes.js');
+assert.equal(specs('Triban RC 500 (2022)','L')['Stack (mm)'],'603');assert.equal(specs('x','L'),null);assert(!drawBike({}).includes('NaN'));assert(!drawBike(specs('Cube Attain (2025)','56')).includes('NaN'));assert.equal(trend([]),'');console.log('Rad ok')

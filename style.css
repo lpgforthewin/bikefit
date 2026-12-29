@@ -1,6 +1,6 @@
 :root{color-scheme:dark;--bg:#141318;--card:#1f1e26;--field:#2a2833;--line:#3a3746;--text:#efedf5;--dim:#a29fae;--accent:#6e559f;--light:#c7b8f0;--num:'Barlow Condensed','Avenir Next Condensed',system-ui,sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0 auto;max-width:720px;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom));background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
 header{display:flex;align-items:baseline;gap:10px;padding:14px 0 6px}h1{font:700 2.3rem/1 var(--num);margin:0;border-bottom:4px solid var(--accent)}header span{color:var(--dim);font-size:.8rem}
 h2{font:600 1.35rem var(--num);margin:0 0 10px}h3{font:600 1.15rem var(--num);margin:18px 0 8px}
 .card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
@@ -29,5 +29,13 @@ h1{border-color:var(--accent)}header{align-items:center}#burger{margin:0 0 0 aut
 output{display:block;text-align:center;font:700 5rem/1.2 var(--num);margin:20px 0}output small{font-size:1.5rem;color:var(--dim)}.slider{display:flex;align-items:center;gap:10px}.slider input{flex:1;accent-color:var(--light)}.slider button{width:52px;height:52px;font-size:1.6rem;padding:0;margin:0;flex:none}
 #answer>input{width:100%;margin-top:20px}.option{display:block;width:100%;margin:10px 0;padding:15px;text-align:left}.option[aria-pressed=true]{background:var(--accent);border-color:var(--light)}
 .wizbtns{margin-top:auto;padding-top:20px;display:flex;flex-wrap:wrap;justify-content:space-between}.ghost{background:none;border-color:transparent;color:var(--dim)}
-nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#100f14;border-top:1px solid var(--line)}
-nav button{margin:0;padding:11px 2px;background:none;border:1px solid transparent;color:var(--dim)}nav button[aria-current]{color:var(--text);background:var(--field);border-color:var(--accent)}
+/* Feste App-Hülle: nur der Inhalt scrollt, die Leiste steht immer an derselben Stelle */
+html,body{height:100%;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:720px;margin:0 auto}
+header{flex:none;padding:calc(env(safe-area-inset-top) + 10px) 14px 8px}#menu{top:calc(env(safe-area-inset-top) + 62px)}
+main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 16px}
+nav{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#100f14;border-top:1px solid var(--line)}
+nav button{margin:0;height:46px;padding:0 2px;background:none;border:1px solid transparent;color:var(--dim)}nav button[aria-current]{color:var(--text);background:var(--field);border-color:var(--accent)}
+.sizes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.sizes button{min-width:52px;margin:0}.sizes button[aria-pressed=true]{background:var(--accent);border-color:var(--light)}
+#picker label{margin-top:10px}.todo button{display:block;width:100%;text-align:left;margin:6px 0}.todo button.done{color:var(--dim);background:none}
+th,td{overflow-wrap:normal}th{font-size:.75rem}

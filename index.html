@@ -3,7 +3,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BikeFit"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#141318">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
-<header><h1>BikeFit</h1><span>Version 3.0</span><button id="burger" aria-label="Menü" aria-expanded="false"><i></i><i></i><i></i></button></header>
+<div id="app">
+<header><h1>BikeFit</h1><span>Version 3.1</span><button id="burger" aria-label="Menü" aria-expanded="false"><i></i><i></i><i></i></button></header>
 <div id="menu" hidden><button data-tab="profile">Fahrerprofil</button><button data-tab="bike">Mein Rad</button><button id="ask">Fragen neu durchgehen</button><button data-tab="data">Datensicherung</button></div>
 <div id="wizard" role="dialog" aria-modal="true" hidden></div>
 <main>
@@ -29,10 +30,11 @@
 <section id="tab-profile" hidden>
  <div class="card"><h2>Fahrerprofil</h2><form id="rider"></form></div>
 </section>
-<section id="tab-bike" hidden><div class="card"><h2>Mein Rad</h2><form id="bike"></form></div></section>
+<section id="tab-bike" hidden><div class="card"><h2>Rad auswählen</h2><div id="picker"></div></div><div class="card"><h2>Mein Rad</h2><form id="bike"></form></div></section>
 <section id="tab-data" hidden>
  <div class="card"><h2>Datensicherung</h2><p>Deine Daten liegen nur auf diesem Gerät. Sichere sie, bevor du das App-Symbol löschst.</p><button id="export">Daten sichern</button><label class="btn">Sicherung laden<input type="file" id="import" accept=".json,application/json" hidden></label></div>
 </section>
 </main>
 <nav><button data-tab="start">Start</button><button data-tab="analyse">Analyse</button><button data-tab="history">Verlauf</button><button data-tab="bike">Rad</button></nav>
+</div>
 <script type="module" src="app.js"></script></html>

@@ -48,3 +48,10 @@ nav{padding:6px 8px max(4px,calc(env(safe-area-inset-bottom) - 16px))}
 .camtop{position:absolute;top:env(safe-area-inset-top);left:8px;right:8px;display:flex;justify-content:space-between;align-items:center}.camtop button,#level{background:#000a;border-radius:10px;padding:8px 10px;font-size:.85rem}#level.ok{color:#9fe0b5}
 .cambottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 8px);text-align:center;text-shadow:0 1px 4px #000}#camhint{font:700 1.5rem var(--num);margin:4px 0}.cambottom p{margin:2px 0}
 .camtop button{white-space:nowrap;margin:0}
+#camera video.mirror{transform:scaleX(-1)}
+.camtop{top:calc(max(env(safe-area-inset-top),44px) + 20px)}
+#bubble{position:absolute;left:50%;top:50%;width:130px;height:130px;margin:-65px 0 0 -65px;border:2px solid #fffc;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px #0008}
+#bubble::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-15px;border:2px solid #fffc;border-radius:50%}
+#bubble i{position:absolute;left:-20px;right:-20px;top:63px;height:3px;background:#e0b070}#bubble b{position:absolute;left:54px;top:54px;width:22px;height:22px;border-radius:50%;background:#e0b070}
+#bubble.ok{border-color:#9fe0b5}#bubble.ok i,#bubble.ok b{background:#9fe0b5}
+#picker .sizes{margin:6px 0}

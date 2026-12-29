@@ -7,3 +7,6 @@ assert.equal(quality('trunk',false,21,.9),'unsicher, schwankt');assert.equal(qua
 assert.deepEqual(segment('','',20),[0,20]);assert.deepEqual(segment('8','15',20),[8,15]);assert.equal(segment('8','10',20),null);assert.equal(segment('25','',20),null);assert.deepEqual(segment('','',90),[0,30]);
 const txt=compact({side:'R',part:'2–9 s',revs:8,rows:[{label:'Knie unten (UT)',value:140,range:'137–143°',q:'geschätzt'},{label:'Ellenbogen (180° = gestreckt), Median',value:null,range:'',q:'nicht verfügbar'}]},[]);console.log(txt);assert(txt.includes('Knie unten (UT): 140 [137–143] s'));assert(txt.includes('Ellenbogen Med: - -'));
 console.log('Tests ok')
+const {advise}=await import('./coach.js');
+assert.equal(advise({knee:124,saddle:'720'}).title,'Sattel 5 mm höher');assert(advise({knee:124,saddle:'720'}).target.includes('725'));assert.equal(advise({knee:124,pain:true}).delta,3);
+assert.equal(advise({knee:155}).delta,-5);assert.equal(advise({knee:142}).delta,0);assert.equal(advise({knee:136}).delta,0);assert.equal(advise({knee:NaN}).delta,null);console.log('Coach ok')

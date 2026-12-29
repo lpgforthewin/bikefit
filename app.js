@@ -14,12 +14,15 @@ const status=t=>$('status').textContent=t;
 async function model(){if(lm)return lm;status('Lade Pose-Modell (beim ersten Mal ca. 10 MB) …');const{PoseLandmarker,FilesetResolver}=await import(V+'/vision_bundle.mjs');const fs=await FilesetResolver.forVisionTasks(V+'/wasm');
 const make=d=>PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numPoses:1});
 try{lm=await make('GPU')}catch{lm=await make('CPU')}return lm}
-const seek=t=>new Promise(r=>{video.onseeked=()=>r();video.currentTime=t});
+const wait=(ev,ms,msg)=>new Promise((res,rej)=>{const ok=()=>{clearTimeout(tm);res()},tm=setTimeout(()=>{video.removeEventListener(ev,ok);rej(Error(msg))},ms);video.addEventListener(ev,ok,{once:true})});
+const seek=async t=>{if(Math.abs(video.currentTime-t)<.001&&video.readyState>=2&&!video.seeking)return;const p=wait('seeked',8000,`Video reagiert nicht (Sprung zu ${t.toFixed(1)} s, Status ${video.readyState}).`);video.currentTime=t;await p};
+// iOS dekodiert Bilder erst nach einmaligem Abspielen
+async function prime(){try{await Promise.race([video.play(),new Promise((_,j)=>setTimeout(j,4000))])}catch{}video.pause();if(video.readyState<2)await wait('loadeddata',8000,'Das iPhone liefert keine Videobilder. Tippe im Video auf Play und lade es dann erneut.')}
 const detect=()=>lm.detectForVideo(video,ts+=33).landmarks[0];
 function imageQuality(){const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(video,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data,g=[];for(let i=0;i<d.length;i+=4)g.push(.3*d[i]+.59*d[i+1]+.11*d[i+2]);
 const W=c.width;let s=0,s2=0,n=0;for(let i=W;i<g.length-W;i++){const l=4*g[i]-g[i-1]-g[i+1]-g[i-W]-g[i+W];s+=l;s2+=l*l;n++}return{light:g.reduce((a,b)=>a+b)/g.length,sharp:s2/n-(s/n)**2}}
 function nearSide(all){const score=s=>all.reduce((a,l)=>a+Object.values(IDX[s]).reduce((b,i)=>b+l[i].visibility,0),0);return score('L')>=score('R')?'L':'R'}
-async function precheck(){const found=[],q=[];for(let i=1;i<=5;i++){await seek(video.duration*i/6);q.push(imageQuality());const l=detect();if(l)found.push(l)}
+async function precheck(){const found=[],q=[];for(let i=1;i<=5;i++){status(`Prüfe Aufnahme: Bild ${i} von 5 …`);await seek(video.duration*i/6);q.push(imageQuality());const l=detect();if(l)found.push(l)}
 const w=[];if(median(q.map(x=>x.light))<60)w.push('Beleuchtung zu dunkel.');if(median(q.map(x=>x.sharp))<40)w.push('Bild wirkt unscharf.');
 if(found.length<4)w.push('Person wird nicht zuverlässig erkannt.');
 if(found.length){const s=IDX[nearSide(found)];for(const[k,i] of Object.entries(s)){if(median(found.map(l=>l[i].visibility))<MIN)w.push(`Punkt "${k}" verdeckt oder unsicher.`)}
@@ -27,9 +30,9 @@ if(found.some(l=>Object.values(s).some(i=>l[i].x<.01||l[i].x>.99||l[i].y<.01||l[
 const W=video.videoWidth,H=video.videoHeight,d=(a,b)=>Math.hypot((a.x-b.x)*W,(a.y-b.y)*H);if(median(found.map(l=>d(l[11],l[12])/d(l[s.sh],l[s.hip])))>.35)w.push('Kamera steht vermutlich nicht exakt seitlich.')}
 $('warn').innerHTML=w.map(x=>`<li>${x}</li>`).join('')||'<li class=ok>Stichprobe ohne Auffälligkeiten. Die Waagerechte der Kamera wird nicht geprüft.</li>'}
 async function open(blob){if(busy)return;busy=true;$('go').disabled=true;frames=[];result=null;$('results').innerHTML='';ctx.clearRect(0,0,cv.width,cv.height);
-try{await new Promise((r,j)=>{video.onloadedmetadata=r;video.onerror=()=>j(Error('Videoformat wird nicht unterstützt. Bitte MP4 (H.264) verwenden.'));video.src=URL.createObjectURL(blob)});
+try{$('stage').hidden=false;await new Promise((r,j)=>{video.onloadedmetadata=r;video.onerror=()=>j(Error('Videoformat wird nicht unterstützt. Bitte MP4 (H.264) verwenden.'));video.src=URL.createObjectURL(blob)});
 if(!isFinite(video.duration)){await new Promise(r=>{video.ondurationchange=()=>isFinite(video.duration)&&r();video.currentTime=1e7})}
-cv.width=video.videoWidth;cv.height=video.videoHeight;$('stage').hidden=false;await model();status('Prüfe Aufnahme …');await precheck();await seek(0);status('Bereit. Prüfe die Hinweise und starte die Analyse.');$('go').disabled=false}catch(e){status(e.message||'Fehler beim Laden. Internetverbindung beim ersten Start nötig.')}busy=false}
+cv.width=video.videoWidth;cv.height=video.videoHeight;await model();status('Starte Video …');await prime();await precheck();await seek(0);status('Bereit. Prüfe die Hinweise und starte die Analyse.');$('go').disabled=false}catch(e){status(e.message||'Fehler beim Laden. Internetverbindung beim ersten Start nötig.')}busy=false}
 $('file').onchange=e=>e.target.files[0]&&open(e.target.files[0]);
 $('cam').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},frameRate:{ideal:60},facingMode:'environment'}});$('live').srcObject=stream;$('live').hidden=false;$('rec').disabled=false;status(`Kamera läuft mit ${Math.round(stream.getVideoTracks()[0].getSettings().frameRate||0)} fps.`)}catch{status('Kamera nicht verfügbar (nur über localhost oder HTTPS). Nutze den Upload.')}};
 $('rec').onclick=()=>{if(rec?.state==='recording'){rec.stop();return}const parts=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>parts.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());$('live').hidden=true;$('rec').disabled=true;$('rec').textContent='Aufnahme starten';const b=new Blob(parts,{type:rec.mimeType});$('dl').href=URL.createObjectURL(b);$('dl').download='bikefit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');$('dl').hidden=false;open(b)};

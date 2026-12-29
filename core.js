@@ -14,6 +14,11 @@ trunk:['Oberkörper zur Horizontalen',['sh','hip'],p=>incl(p.sh,p.hip)],
 elbow:['Ellenbogen (180° = gestreckt)',['sh','el','wr'],p=>angle(p.sh,p.el,p.wr)],
 arm:['Arm zum Rumpf',['hip','sh','el'],p=>angle(p.hip,p.sh,p.el)]};
 export const calc=(p,k)=>DEF[k][1].every(j=>p[j])?DEF[k][2](p):NaN;
+// Qualität: an OT/UT und bei ruhigen Größen dürfen die Werte kaum schwanken
+export const STEADY=['trunk','elbow','arm'];
+export function quality(key,atPhase,spread,vis){if(!atPhase&&!STEADY.includes(key))return'Bewegungswert';if(spread>10)return'unsicher, schwankt';return vis>=.7&&!atPhase?'gemessen':'geschätzt'}
+// Zeitabschnitt prüfen: Ende leer = Videoende, höchstens 30 s
+export function segment(from,to,dur){const a=Math.max(0,parseFloat(from)||0),e=Math.min(parseFloat(to)||dur,dur,a+30);return e-a>=5?[a,e]:null}
 // Pedalumdrehungen aus der Knöchelhöhe (y wächst nach unten)
 export function cycles(f){const y=f.map(x=>x.p.an?x.p.an.y:NaN),s=y.filter(Number.isFinite).sort((a,b)=>a-b);if(s.length<20)return{tdc:[],bdc:[]};
 const lo=s[s.length*.05|0],hi=s[s.length*.95|0],mid=(lo+hi)/2,h=(hi-lo)*.25;

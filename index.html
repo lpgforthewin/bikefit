@@ -1,0 +1,18 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI BikeFit</title><link rel="manifest" href="manifest.webmanifest">
+<style>:root{color-scheme:dark}body{margin:0 auto;max-width:760px;padding:16px;background:#101b22;color:#e8eef1;font:16px/1.5 system-ui,sans-serif}h1{font-size:2rem;margin:.2em 0;font-stretch:condensed}h2{margin-top:2em;border-top:2px solid #ffb000;padding-top:.5em;font-size:1.2rem}summary{cursor:pointer;padding:8px 0;font-weight:600}
+form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}label{display:flex;flex-direction:column;font-size:.85rem}input,select,button,.btn{font:inherit;padding:8px;background:#1b2b35;color:inherit;border:1px solid #456;border-radius:4px}button{cursor:pointer;margin:4px 4px 4px 0}button:disabled{opacity:.4}#go{background:#ffb000;color:#101b22}
+#stage{position:relative}video,canvas{width:100%;display:block}#overlay{position:absolute;inset:0;height:100%;pointer-events:none}table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{border-bottom:1px solid #345;padding:5px;text-align:left}#warn li,.bad{color:#ff9d7a}#warn li.ok{color:#8fd9a8}a{color:#39d0ff}</style>
+<h1>AI BikeFit</h1>
+<details><summary>Fahrerprofil und Beschwerden</summary><form id="rider"></form></details>
+<details><summary>Fahrradprofil</summary><form id="bike"></form></details>
+<h2>Aufnahme</h2>
+<details open><summary>Kamera richtig aufstellen</summary><ul><li>Exakt seitlich, etwa auf Hüfthöhe, waagerecht, auf Stativ.</li><li>3 bis 4 m Abstand, Körper und Rad vollständig im Bild.</li><li>Helles, gleichmäßiges Licht, eng anliegende Kleidung.</li><li>Möglichst 60 fps. Kamera und Rad bewegen sich nicht.</li><li>10 bis 20 s bei gleichmäßiger Trittfrequenz filmen, erst nach dem Einfahren.</li></ul></details>
+<p><label>Video hochladen<input type="file" id="file" accept="video/*"></label></p>
+<button id="cam">Kamera öffnen</button><button id="rec" disabled>Aufnahme starten</button> <a id="dl" hidden>Aufnahme herunterladen</a>
+<video id="live" autoplay muted playsinline hidden></video>
+<p id="status" role="status">Wähle ein Video oder öffne die Kamera.</p><ul id="warn"></ul>
+<div id="stage" hidden><video id="video" controls muted playsinline></video><canvas id="overlay"></canvas></div>
+<button id="go" disabled>Video analysieren</button>
+<div id="results"></div><canvas id="chart" width="720" height="260" hidden></canvas>
+<h2>Gespeicherte Messungen</h2><div id="history"></div>
+<script type="module" src="app.js"></script></html>

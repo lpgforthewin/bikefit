@@ -1,0 +1,63 @@
+import {IDX,DEF,MIN,calc,smooth,cycles,median} from './core.js';
+const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const $=id=>document.getElementById(id),video=$('video'),cv=$('overlay'),ctx=cv.getContext('2d');
+let lm,frames=[],ts=0,busy=false,stream,rec,result;
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('Speichern nicht möglich.');return false}};
+// Profile: "Label" = Zahl, "Label:a|b" = Auswahl, "Label:" = Text
+const FORMS={rider:['Körpergröße (cm)','Schrittlänge (cm)','Oberkörperlänge (cm)','Armlänge (cm)','Schulterbreite (cm)','Beweglichkeit:niedrig|mittel|hoch','Erfahrung:Anfänger|Fortgeschritten|Experte','Fahrposition:Komfort|Ausgewogen|Aerodynamisch|Wettkampf','Kniebeschwerden:nein|ja','Rückenbeschwerden:nein|ja','Nackenbeschwerden:nein|ja','Taubheit Hände/Füße:nein|ja','Sitzbeschwerden:nein|ja','Sonstige Beschwerden:'],
+bike:['Marke und Modell:','Rahmengröße:','Stack (mm)','Reach (mm)','Kurbellänge (mm)','Sattelhöhe (mm)','Sattelversatz (mm)','Sattelneigung (Grad)','Sattelmodell:','Lenkerhöhe (mm)','Lenkerbreite (mm)','Vorbaulänge (mm)','Spacer (mm)','Sattelspitze–Lenker (mm)','Sattelüberhöhung (mm)','Pedal-/Cleatsystem:']};
+for(const[id,fs] of Object.entries(FORMS)){const data=load(id,{}),el=$(id);for(const f of fs){const[name,o]=f.split(':'),l=document.createElement('label');l.textContent=name;let i;if(o){i=document.createElement('select');o.split('|').forEach(x=>i.add(new Option(x)))}else{i=document.createElement('input');if(o===undefined){i.type='number';i.step='0.5'}}i.name=name;if(data[name]!==undefined)i.value=data[name];l.append(i);el.append(l)}
+el.oninput=()=>save(id,Object.fromEntries(new FormData(el)));}
+const status=t=>$('status').textContent=t;
+async function model(){if(lm)return lm;status('Lade Pose-Modell (beim ersten Mal ca. 10 MB) …');const{PoseLandmarker,FilesetResolver}=await import(V+'/vision_bundle.mjs');const fs=await FilesetResolver.forVisionTasks(V+'/wasm');
+const make=d=>PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numPoses:1});
+try{lm=await make('GPU')}catch{lm=await make('CPU')}return lm}
+const seek=t=>new Promise(r=>{video.onseeked=()=>r();video.currentTime=t});
+const detect=()=>lm.detectForVideo(video,ts+=33).landmarks[0];
+function imageQuality(){const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(video,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data,g=[];for(let i=0;i<d.length;i+=4)g.push(.3*d[i]+.59*d[i+1]+.11*d[i+2]);
+const W=c.width;let s=0,s2=0,n=0;for(let i=W;i<g.length-W;i++){const l=4*g[i]-g[i-1]-g[i+1]-g[i-W]-g[i+W];s+=l;s2+=l*l;n++}return{light:g.reduce((a,b)=>a+b)/g.length,sharp:s2/n-(s/n)**2}}
+function nearSide(all){const score=s=>all.reduce((a,l)=>a+Object.values(IDX[s]).reduce((b,i)=>b+l[i].visibility,0),0);return score('L')>=score('R')?'L':'R'}
+async function precheck(){const found=[],q=[];for(let i=1;i<=5;i++){await seek(video.duration*i/6);q.push(imageQuality());const l=detect();if(l)found.push(l)}
+const w=[];if(median(q.map(x=>x.light))<60)w.push('Beleuchtung zu dunkel.');if(median(q.map(x=>x.sharp))<40)w.push('Bild wirkt unscharf.');
+if(found.length<4)w.push('Person wird nicht zuverlässig erkannt.');
+if(found.length){const s=IDX[nearSide(found)];for(const[k,i] of Object.entries(s)){if(median(found.map(l=>l[i].visibility))<MIN)w.push(`Punkt "${k}" verdeckt oder unsicher.`)}
+if(found.some(l=>Object.values(s).some(i=>l[i].x<.01||l[i].x>.99||l[i].y<.01||l[i].y>.99)))w.push('Körper teilweise außerhalb des Bildes.');
+const W=video.videoWidth,H=video.videoHeight,d=(a,b)=>Math.hypot((a.x-b.x)*W,(a.y-b.y)*H);if(median(found.map(l=>d(l[11],l[12])/d(l[s.sh],l[s.hip])))>.35)w.push('Kamera steht vermutlich nicht exakt seitlich.')}
+$('warn').innerHTML=w.map(x=>`<li>${x}</li>`).join('')||'<li class=ok>Stichprobe ohne Auffälligkeiten. Die Waagerechte der Kamera wird nicht geprüft.</li>'}
+async function open(blob){if(busy)return;busy=true;$('go').disabled=true;frames=[];result=null;$('results').innerHTML='';ctx.clearRect(0,0,cv.width,cv.height);
+try{await new Promise((r,j)=>{video.onloadedmetadata=r;video.onerror=()=>j(Error('Videoformat wird nicht unterstützt. Bitte MP4 (H.264) verwenden.'));video.src=URL.createObjectURL(blob)});
+if(!isFinite(video.duration)){await new Promise(r=>{video.ondurationchange=()=>isFinite(video.duration)&&r();video.currentTime=1e7})}
+cv.width=video.videoWidth;cv.height=video.videoHeight;$('stage').hidden=false;await model();status('Prüfe Aufnahme …');await precheck();await seek(0);status('Bereit. Prüfe die Hinweise und starte die Analyse.');$('go').disabled=false}catch(e){status(e.message||'Fehler beim Laden. Internetverbindung beim ersten Start nötig.')}busy=false}
+$('file').onchange=e=>e.target.files[0]&&open(e.target.files[0]);
+$('cam').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},frameRate:{ideal:60},facingMode:'environment'}});$('live').srcObject=stream;$('live').hidden=false;$('rec').disabled=false;status(`Kamera läuft mit ${Math.round(stream.getVideoTracks()[0].getSettings().frameRate||0)} fps.`)}catch{status('Kamera nicht verfügbar (nur über localhost oder HTTPS). Nutze den Upload.')}};
+$('rec').onclick=()=>{if(rec?.state==='recording'){rec.stop();return}const parts=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>parts.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());$('live').hidden=true;$('rec').disabled=true;$('rec').textContent='Aufnahme starten';const b=new Blob(parts,{type:rec.mimeType});$('dl').href=URL.createObjectURL(b);$('dl').download='bikefit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');$('dl').hidden=false;open(b)};
+$('rec').textContent='Countdown 10 s …';$('rec').disabled=true;setTimeout(()=>{rec.start();$('rec').disabled=false;$('rec').textContent='Aufnahme stoppen'},10000)};
+$('go').onclick=async()=>{if(busy)return;busy=true;$('go').disabled=true;video.pause();try{const raw=[],dur=Math.min(video.duration,30);for(let t=0;t<dur;t+=1/30){await seek(t);const l=detect();raw.push({t,l});if(raw.length%15===0)status(`Analysiere … ${Math.round(t/dur*100)} %`)}
+const found=raw.filter(r=>r.l).map(r=>r.l);if(found.length<raw.length*.6)throw Error('In zu wenigen Bildern eine Person erkannt. Bitte neu aufnehmen.');
+const side=nearSide(found),W=video.videoWidth,H=video.videoHeight;
+frames=smooth(raw.map(r=>({t:r.t,p:Object.fromEntries(Object.entries(IDX[side]).map(([k,i])=>{const q=r.l?.[i];return[k,q?{x:q.x*W,y:q.y*H,v:q.visibility}:{v:0}]}))})));
+report(side);status('Analyse fertig. Spiele das Video ab, um das Skelett zu sehen.');await seek(0);draw()}catch(e){status(e.message)}busy=false;$('go').disabled=false};
+function report(side){const c=cycles(frames),ok=c.tdc.length>=3&&c.bdc.length>=3,rows=[];
+const add=(label,key,idx)=>{const fs=idx?idx.map(i=>frames[i]):frames;const vals=fs.map(f=>calc(f.p,key)),good=vals.filter(Number.isFinite);const vis=median(fs.flatMap(f=>DEF[key][1].map(j=>f.p[j]?.v??0)));
+const usable=good.length>=(idx?3:vals.length*.6)&&good.length>=vals.length*.6;const s=[...good].sort((a,b)=>a-b);
+rows.push({label,value:usable?Math.round(median(good)):null,range:usable?`${Math.round(s[s.length*.1|0])}–${Math.round(s[s.length*.9|0])}°`:'',q:!usable?'nicht verfügbar':vis>=.7&&!idx?'gemessen':'geschätzt'})};
+if(ok){add('Knie unten (UT)','knee',c.bdc);add('Knie oben (OT)','knee',c.tdc);add('Hüfte oben (OT)','hip',c.tdc);add('Sprunggelenk unten (UT)','ankle',c.bdc)}
+for(const k of Object.keys(DEF))add(DEF[k][0]+', Median',k);
+result={date:new Date().toLocaleString('de-DE'),side,revs:c.bdc.length,rows};
+const pain=Object.entries(load('rider',{})).some(([k,v])=>(k.includes('eschwerden')||k.includes('Taubheit'))&&v&&v!=='nein');
+$('results').innerHTML=`<h2>Messwerte, ${side==='L'?'linke':'rechte'} Seite</h2>${ok?`<p>${c.bdc.length} untere Totpunkte erkannt. OT und UT sind aus der Knöchelhöhe abgeleitet.</p>`:'<p class=bad>Weniger als 3 Umdrehungen erkannt: keine Totpunkt-Werte.</p>'}
+<table><tr><th>Größe<th>Wert<th>Streuung (10–90 %)<th>Qualität</tr>${rows.map(r=>`<tr><td>${r.label}<td><b>${r.value===null?'–':r.value+'°'}</b><td>${r.range}<td>${r.q}</tr>`).join('')}</table>
+<p>Die abgewandte Seite, Beinachsen und Asymmetrien sind aus dieser Perspektive nicht verfügbar. Empfehlungen folgen in Phase 2.</p>${pain?'<p class=bad>Du hast Beschwerden angegeben: Ändere nichts in großen Schritten und lass anhaltende Schmerzen ärztlich oder von einem Bikefitter abklären.</p>':''}<button id=keep>Messung speichern</button>`;
+$('keep').onclick=()=>{const h=load('history',[]);h.push({...result,bike:load('bike',{})});if(save('history',h)){history_();$('keep').disabled=true}};chart(ok?c.tdc:[])}
+function history_(){const h=load('history',[]);$('history').innerHTML=h.length?'<table><tr><th>Datum<th>Sattelhöhe<th>Versatz<th>Knie UT<th>Oberkörper</tr>'+h.map(e=>{const g=n=>e.rows.find(r=>r.label.startsWith(n))?.value??'–';return`<tr><td>${e.date}<td>${e.bike['Sattelhöhe (mm)']||'–'}<td>${e.bike['Sattelversatz (mm)']||'–'}<td>${g('Knie unten')}<td>${g('Oberkörper')}</tr>`}).join('')+'</table>':'<p>Noch keine gespeicherte Messung.</p>'}
+// Mittlerer Kniewinkel über eine Umdrehung, OT bis OT
+function chart(tdc){const c=$('chart');c.hidden=tdc.length<2;if(c.hidden)return;const bins=Array.from({length:36},()=>[]);for(let n=1;n<tdc.length;n++)for(let i=tdc[n-1];i<tdc[n];i++)bins[(i-tdc[n-1])/(tdc[n]-tdc[n-1])*36|0].push(calc(frames[i].p,'knee'));
+const x=c.getContext('2d');x.clearRect(0,0,720,260);x.font='14px sans-serif';x.fillStyle=x.strokeStyle='#8fa3ad';for(let a=60;a<=180;a+=30){const y=230-(a-60)*1.75;x.fillText(a+'°',4,y);x.fillRect(40,y,670,.5)}x.fillText('Kniewinkel: OT → UT → OT',270,254);x.strokeStyle='#ffb000';x.lineWidth=3;x.beginPath();let pen=false;bins.forEach((b,i)=>{const m=median(b);if(!isFinite(m)){pen=false;return}x[pen?'lineTo':'moveTo'](40+i*670/35,230-(m-60)*1.75);pen=true});x.stroke()}
+function draw(){ctx.clearRect(0,0,cv.width,cv.height);if(!frames.length)return;const f=frames[Math.min(frames.length-1,Math.round(video.currentTime*30))],p=f.p,u=cv.width/400;
+ctx.lineWidth=u*1.5;ctx.strokeStyle='#39d0ff';for(const[a,b] of [['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an'],['an','he'],['he','toe'],['an','toe']])if(p[a]&&p[b]){ctx.beginPath();ctx.moveTo(p[a].x,p[a].y);ctx.lineTo(p[b].x,p[b].y);ctx.stroke()}
+ctx.fillStyle='#fff';for(const q of Object.values(p))if(q){ctx.beginPath();ctx.arc(q.x,q.y,u*2.5,0,7);ctx.fill()}
+ctx.font=`bold ${u*11}px sans-serif`;ctx.lineWidth=u*2;ctx.strokeStyle='#000';ctx.fillStyle='#ffb000';for(const[k,j] of [['knee','kn'],['hip','hip'],['elbow','el'],['ankle','an'],['trunk','sh']]){const v=calc(p,k);if(isFinite(v)){const s=Math.round(v)+'°';ctx.strokeText(s,p[j].x+u*5,p[j].y);ctx.fillText(s,p[j].x+u*5,p[j].y)}}}
+const loop=()=>{draw();if(!video.paused)requestAnimationFrame(loop)};video.onplay=loop;video.ontimeupdate=()=>{if(video.paused&&!busy)draw()};
+history_();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

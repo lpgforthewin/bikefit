@@ -42,6 +42,9 @@ const found=raw.filter(r=>r.l).map(r=>r.l);if(found.length<raw.length*.6)throw E
 const side=nearSide(found),W=video.videoWidth,H=video.videoHeight;
 frames=smooth(raw.map(r=>({t:r.t,p:Object.fromEntries(Object.entries(IDX[side]).map(([k,i])=>{const q=r.l?.[i];return[k,q?{x:q.x*W,y:q.y*H,v:q.visibility}:{v:0}]}))})));
 report(side,seg);status('Analyse fertig. Spiele das Video ab, um das Skelett zu sehen.');await seek(a);draw()}catch(e){status(e.message)}busy=false;$('go').disabled=false};
+const tableHtml=rows=>`<table><tr><th>Größe<th>Wert<th>Streuung (10–90 %)<th>Qualität</tr>${rows.map(r=>`<tr><td>${r.label}<td><b>${r.value===null?'–':r.value+'°'}</b><td>${r.range}<td>${r.q}</tr>`).join('')}</table>`;
+function copyButton(r){const b=document.createElement('button'),o=document.createElement('textarea'),d=document.createElement('div');b.textContent='Werte kopieren';o.rows=14;o.style.width='100%';o.readOnly=o.hidden=true;const text=compact(r,r.warnings??[]);
+b.onclick=async()=>{try{await navigator.clipboard.writeText(text);b.textContent='Kopiert'}catch{o.value=text;o.hidden=false;o.select()}};d.append(b,o);return d}
 function report(side,[a,end]){const c=cycles(frames),ok=c.tdc.length>=3&&c.bdc.length>=3,rows=[];
 const add=(label,key,idx)=>{const fs=idx?idx.map(i=>frames[i]):frames;const vals=fs.map(f=>calc(f.p,key)),good=vals.filter(Number.isFinite);const vis=median(fs.flatMap(f=>DEF[key][1].map(j=>f.p[j]?.v??0)));
 const usable=good.length>=(idx?3:vals.length*.6)&&good.length>=vals.length*.6;const s=[...good].sort((a,b)=>a-b);
@@ -51,12 +54,13 @@ for(const k of Object.keys(DEF))add(DEF[k][0]+', Median',k);
 const part=`${a.toFixed(0)}–${end.toFixed(0)} s`;result={date:new Date().toLocaleString('de-DE'),part,side,revs:c.bdc.length,rows};
 const pain=Object.entries(load('rider',{})).some(([k,v])=>(k.includes('eschwerden')||k.includes('Taubheit'))&&v&&v!=='nein');
 $('results').innerHTML=`<h2>Messwerte, ${side==='L'?'linke':'rechte'} Seite, ${part}</h2>${ok?`<p>${c.bdc.length} untere Totpunkte erkannt. OT und UT sind aus der Knöchelhöhe abgeleitet.</p>`:'<p class=bad>Weniger als 3 Umdrehungen erkannt: keine Totpunkt-Werte.</p>'}
-<table><tr><th>Größe<th>Wert<th>Streuung (10–90 %)<th>Qualität</tr>${rows.map(r=>`<tr><td>${r.label}<td><b>${r.value===null?'–':r.value+'°'}</b><td>${r.range}<td>${r.q}</tr>`).join('')}</table>
-<p>Die abgewandte Seite, Beinachsen und Asymmetrien sind aus dieser Perspektive nicht verfügbar. Empfehlungen folgen in Phase 2.</p>${pain?'<p class=bad>Du hast Beschwerden angegeben: Ändere nichts in großen Schritten und lass anhaltende Schmerzen ärztlich oder von einem Bikefitter abklären.</p>':''}<button id=keep>Messung speichern</button><button id=copy>Werte kopieren</button><textarea id=out rows=14 style="width:100%" readonly hidden></textarea>`;
-const text=compact(result,[...document.querySelectorAll('#warn li:not(.ok)')].map(l=>l.textContent));
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('copy').textContent='Kopiert'}catch{const o=$('out');o.value=text;o.hidden=false;o.select()}};
-$('keep').onclick=()=>{const h=load('history',[]);h.push({...result,bike:load('bike',{})});if(save('history',h)){history_();$('keep').disabled=true}};chart(ok?c.tdc:[])}
-function history_(){const h=load('history',[]);$('history').innerHTML=h.length?'<table><tr><th>Datum<th>Sattelhöhe<th>Versatz<th>Knie UT<th>Oberkörper</tr>'+h.map(e=>{const g=n=>e.rows.find(r=>r.label.startsWith(n))?.value??'–';return`<tr><td>${e.date}${e.part?', '+e.part:''}<td>${e.bike['Sattelhöhe (mm)']||'–'}<td>${e.bike['Sattelversatz (mm)']||'–'}<td>${g('Knie unten')}<td>${g('Oberkörper')}</tr>`}).join('')+'</table>':'<p>Noch keine gespeicherte Messung.</p>'}
+${tableHtml(rows)}
+<p>Die abgewandte Seite, Beinachsen und Asymmetrien sind aus dieser Perspektive nicht verfügbar. Empfehlungen folgen in Phase 2.</p>${pain?'<p class=bad>Du hast Beschwerden angegeben: Ändere nichts in großen Schritten und lass anhaltende Schmerzen ärztlich oder von einem Bikefitter abklären.</p>':''}<p id=saved></p>`;
+result.warnings=[...document.querySelectorAll('#warn li:not(.ok)')].map(l=>l.textContent);$('results').append(copyButton(result));
+const h=load('history',[]);h.push({...result,bike:load('bike',{})});const ok_=save('history',h);$('saved').textContent=ok_?'Automatisch gespeichert, siehe unten.':'Nicht gespeichert.';history_();chart(ok?c.tdc:[])}
+function history_(){const h=load('history',[]),box=$('history');box.innerHTML=h.length?'':'<p>Noch keine gespeicherte Messung.</p>';
+[...h.entries()].reverse().forEach(([i,e])=>{const d=document.createElement('details'),t=document.createElement('summary'),del=document.createElement('button');t.textContent=`${e.date}${e.part?', '+e.part:''}, Sattelhöhe ${e.bike?.['Sattelhöhe (mm)']||'–'}`;
+del.textContent='Messung löschen';del.onclick=()=>{if(!confirm('Diese Messung endgültig löschen?'))return;h.splice(i,1);save('history',h);history_()};d.append(t);d.insertAdjacentHTML('beforeend',tableHtml(e.rows));d.append(copyButton({side:e.side,part:e.part??'ganzes Video',revs:e.revs,rows:e.rows,warnings:e.warnings}),del);box.append(d)})}
 // Mittlerer Kniewinkel über eine Umdrehung, OT bis OT
 function chart(tdc){const c=$('chart');c.hidden=tdc.length<2;if(c.hidden)return;const bins=Array.from({length:36},()=>[]);for(let n=1;n<tdc.length;n++)for(let i=tdc[n-1];i<tdc[n];i++)bins[(i-tdc[n-1])/(tdc[n]-tdc[n-1])*36|0].push(calc(frames[i].p,'knee'));
 const x=c.getContext('2d');x.clearRect(0,0,720,260);x.font='14px sans-serif';x.fillStyle=x.strokeStyle='#8fa3ad';for(let a=60;a<=180;a+=30){const y=230-(a-60)*1.75;x.fillText(a+'°',4,y);x.fillRect(40,y,670,.5)}x.fillText('Kniewinkel: OT → UT → OT',270,254);x.strokeStyle='#ffb000';x.lineWidth=3;x.beginPath();let pen=false;bins.forEach((b,i)=>{const m=median(b);if(!isFinite(m)){pen=false;return}x[pen?'lineTo':'moveTo'](40+i*670/35,230-(m-60)*1.75);pen=true});x.stroke()}

@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <div id="app">
-<header><h1>BikeFit</h1><span>Version 4.1</span><button id="burger" aria-label="Menü" aria-expanded="false"><i></i><i></i><i></i></button></header>
+<header><h1>BikeFit</h1><span>Version 4.2</span><button id="burger" aria-label="Menü" aria-expanded="false"><i></i><i></i><i></i></button></header>
 <div id="menu" hidden><button data-tab="profile">Fahrerprofil</button><button data-tab="bike">Mein Rad</button><button data-tab="video">Videovergleich</button><button id="ask">Fragen neu durchgehen</button><button data-tab="data">Datensicherung</button></div>
 <div id="camera" hidden><video id="live" autoplay muted playsinline></video><div id="guide"></div><div id="bubble" hidden><i></i><b></b></div><div class="camtop"><button id="camclose">Schließen</button><span id="level"></span><button id="camflip">Kamera wechseln</button></div><div class="cambottom"><p id="camhint" role="status"></p><p>Handy auf Sattelhöhe, genau von der Seite.</p><button id="camrec" class="primary wide">Countdown und Aufnahme</button></div></div>
 <div id="wizard" role="dialog" aria-modal="true" hidden></div>
@@ -13,7 +13,7 @@
 <section id="tab-analyse" hidden>
  <div class="card"><h2>1. Video wählen</h2>
   <label class="btn primary">Video aus der Mediathek<input type="file" id="file" accept="video/*" hidden></label>
-  <button id="cam">Mit Kamera-Assistent filmen</button> <a id="dl" hidden>Aufnahme sichern</a>
+  <button id="cam">Mit Kamera-Assistent filmen</button> <label class="btn">Mit iPhone-Kamera filmen<input type="file" id="native" accept="video/*" capture="environment" hidden></label> <a id="dl" hidden>Aufnahme sichern</a>
   <details><summary>So filmst du richtig</summary><ul><li>Handy auf <b>Sattelhöhe</b>, nicht am Boden, genau von der Seite.</li><li>So weit weg, dass über dem Kopf und unter den Reifen Platz bleibt.</li><li>Viel Licht, 60 fps.</li><li>Erst gleichmäßig treten, dann filmen. Pro Haltung 15 Sekunden.</li></ul></details>
  </div>
  <p id="status" role="status">Wähle ein Video, um zu starten.</p><progress id="bar" max="100" hidden></progress><ul id="warn"></ul>
